@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TODOアプリ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --danger: #ef4444;
+      --text: #1e293b;
+      --text-muted: #94a3b8;
+      --border: #e2e8f0;
+      --high: #ef4444;
+      --med: #f59e0b;
+      --low: #10b981;
+      --radius: 10px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .app {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 24px;
+    }
+    .header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+    .header .date { color: var(--text-muted); font-size: 0.85rem; }
+
+    /* Input card */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .input-row input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+      color: var(--text);
+    }
+    .input-row input[type="text"]:focus { border-color: var(--primary); }
+
+    .add-btn {
+      padding: 10px 20px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .add-btn:hover { background: var(--primary-dark); }
+
+    .meta-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .meta-row select, .meta-row input[type="date"] {
+      padding: 6px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: var(--text);
+      outline: none;
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .meta-row select:focus, .meta-row input[type="date"]:focus { border-color: var(--primary); }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .search-wrap {
+      flex: 1;
+      min-width: 160px;
+      position: relative;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 7px 12px 7px 34px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      outline: none;
+      background: var(--surface);
+    }
+    .search-wrap input:focus { border-color: var(--primary); }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+    .filter-group { display: flex; gap: 4px; }
+    .filter-btn {
+      padding: 6px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Sort */
+    .sort-select {
+      padding: 6px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* List */
+    .todo-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .todo-item {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      border-left: 4px solid transparent;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      transition: opacity 0.2s, transform 0.1s;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+    .todo-item.priority-high  { border-left-color: var(--high); }
+    .todo-item.priority-med   { border-left-color: var(--med); }
+    .todo-item.priority-low   { border-left-color: var(--low); }
+    .todo-item.priority-none  { border-left-color: var(--border); }
+    .todo-item.done           { opacity: 0.45; }
+
+    .todo-item input[type="checkbox"] {
+      width: 18px; height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .todo-body { flex: 1; min-width: 0; }
+
+    .todo-text {
+      font-size: 0.95rem;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .done .todo-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .todo-edit-input {
+      width: 100%;
+      font-size: 0.95rem;
+      padding: 2px 6px;
+      border: 1.5px solid var(--primary);
+      border-radius: 4px;
+      outline: none;
+      color: var(--text);
+    }
+
+    .todo-meta {
+      display: flex;
+      gap: 8px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+    .badge-high { background: #fee2e2; color: var(--high); }
+    .badge-med  { background: #fef3c7; color: #d97706; }
+    .badge-low  { background: #d1fae5; color: #059669; }
+    .due-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .due-label.overdue { color: var(--danger); font-weight: 600; }
+
+    .todo-actions { display: flex; gap: 4px; flex-shrink: 0; margin-top: 1px; }
+    .icon-btn {
+      background: none; border: none;
+      cursor: pointer; padding: 4px 6px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transition: color 0.15s, background 0.15s;
+    }
+    .icon-btn:hover { background: var(--bg); color: var(--text); }
+    .icon-btn.del:hover { color: var(--danger); }
+
+    /* Empty */
+    .empty {
+      text-align: center;
+      padding: 48px 0;
+      color: var(--text-muted);
+    }
+    .empty .empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .empty p { font-size: 0.9rem; }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .clear-btn {
+      background: none; border: none;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .clear-btn:hover { color: var(--danger); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>TODO</h1>
+    <span class="date" id="today-date"></span>
+  </div>
+
+  <!-- 入力 -->
+  <div class="card">
+    <div class="input-row">
+      <input type="text" id="new-text" placeholder="新しいタスクを入力... (Enter で追加)" maxlength="200">
+      <button class="add-btn" onclick="addTodo()">追加</button>
+    </div>
+    <div class="meta-row">
+      <select id="new-priority">
+        <option value="none">優先度なし</option>
+        <option value="high">高</option>
+        <option value="med">中</option>
+        <option value="low">低</option>
+      </select>
+      <input type="date" id="new-due" title="期限日">
+    </div>
+  </div>
+
+  <!-- ツールバー -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search" placeholder="検索..." oninput="render()">
+    </div>
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="setFilter('all', this)">すべて</button>
+      <button class="filter-btn" onclick="setFilter('active', this)">未完了</button>
+      <button class="filter-btn" onclick="setFilter('done', this)">完了</button>
+    </div>
+    <select class="sort-select" id="sort-select" onchange="render()">
+      <option value="created">追加順</option>
+      <option value="priority">優先度順</option>
+      <option value="due">期限順</option>
+    </select>
+  </div>
+
+  <!-- リスト -->
+  <div class="todo-list" id="todo-list"></div>
+
+  <!-- フッター -->
+  <div class="footer">
+    <span id="footer-count"></span>
+    <button class="clear-btn" onclick="clearDone()">完了済みをすべて削除</button>
+  </div>
+</div>
+
+<script>
+  // ---- State ----
+  let todos  = JSON.parse(localStorage.getItem('todos-v2') || '[]');
+  let filter = 'all';
+
+  // ---- Persist ----
+  function save() {
+    localStorage.setItem('todos-v2', JSON.stringify(todos));
+  }
+
+  // ---- Priority order ----
+  const PRIO = { high: 0, med: 1, low: 2, none: 3 };
+
+  // ---- Add ----
+  function addTodo() {
+    const text = document.getElementById('new-text').value.trim();
+    if (!text) return;
+    todos.unshift({
+      id:       Date.now(),
+      text:     text,
+      done:     false,
+      priority: document.getElementById('new-priority').value,
+      due:      document.getElementById('new-due').value,
+      created:  Date.now()
+    });
+    document.getElementById('new-text').value = '';
+    document.getElementById('new-due').value  = '';
+    document.getElementById('new-priority').value = 'none';
+    save();
+    render();
+  }
+
+  // ---- Toggle ----
+  function toggle(id) {
+    const t = todos.find(t => t.id === id);
+    if (t) t.done = !t.done;
+    save(); render();
+  }
+
+  // ---- Delete ----
+  function remove(id) {
+    todos = todos.filter(t => t.id !== id);
+    save(); render();
+  }
+
+  // ---- Inline edit ----
+  function startEdit(id) {
+    const t = todos.find(t => t.id === id);
+    if (!t) return;
+    const span = document.querySelector(`[data-id="${id}"] .todo-text`);
+    if (!span) return;
+    const input = document.createElement('input');
+    input.className = 'todo-edit-input';
+    input.value = t.text;
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+    const finish = () => {
+      const v = input.value.trim();
+      if (v) t.text = v;
+      save(); render();
+    };
+    input.addEventListener('blur', finish);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { input.removeEventListener('blur', finish); render(); }
+    });
+  }
+
+  // ---- Clear done ----
+  function clearDone() {
+    if (!todos.some(t => t.done)) return;
+    todos = todos.filter(t => !t.done);
+    save(); render();
+  }
+
+  // ---- Filter ----
+  function setFilter(f, btn) {
+    filter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+
+  // ---- Helpers ----
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function formatDate(d) {
+    if (!d) return '';
+    const [y, m, day] = d.split('-');
+    return `${y}/${m}/${day}`;
+  }
+
+  function isOverdue(due, done) {
+    if (!due || done) return false;
+    return new Date(due) < new Date(new Date().toDateString());
+  }
+
+  function priorityLabel(p) {
+    return { high: '高', med: '中', low: '低', none: '' }[p] || '';
+  }
+
+  // ---- Render ----
+  function render() {
+    const query = document.getElementById('search').value.toLowerCase();
+    const sort  = document.getElementById('sort-select').value;
+
+    let list = todos.filter(t => {
+      if (filter === 'active' && t.done)  return false;
+      if (filter === 'done'   && !t.done) return false;
+      if (query && !t.text.toLowerCase().includes(query)) return false;
+      return true;
+    });
+
+    if (sort === 'priority') {
+      list.sort((a, b) => PRIO[a.priority] - PRIO[b.priority] || a.created - b.created);
+    } else if (sort === 'due') {
+      list.sort((a, b) => {
+        if (!a.due && !b.due) return 0;
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return a.due.localeCompare(b.due);
+      });
+    }
+
+    const container = document.getElementById('todo-list');
+
+    if (list.length === 0) {
+      container.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">✅</div>
+          <p>${query ? '検索結果がありません' : 'タスクがありません'}</p>
+        </div>`;
+    } else {
+      container.innerHTML = list.map(t => {
+        const pLabel = priorityLabel(t.priority);
+        const badge  = pLabel
+          ? `<span class="badge badge-${t.priority}">${pLabel}</span>`
+          : '';
+        const overdue = isOverdue(t.due, t.done);
+        const dueHtml = t.due
+          ? `<span class="due-label ${overdue ? 'overdue' : ''}">${overdue ? '⚠ ' : ''}${formatDate(t.due)}</span>`
+          : '';
+
+        return `
+        <div class="todo-item priority-${t.priority} ${t.done ? 'done' : ''}" data-id="${t.id}">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggle(${t.id})">
+          <div class="todo-body">
+            <span class="todo-text">${escHtml(t.text)}</span>
+            ${badge || dueHtml ? `<div class="todo-meta">${badge}${dueHtml}</div>` : ''}
+          </div>
+          <div class="todo-actions">
+            <button class="icon-btn" onclick="startEdit(${t.id})" title="編集">✏️</button>
+            <button class="icon-btn del" onclick="remove(${t.id})" title="削除">🗑️</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    const remaining = todos.filter(t => !t.done).length;
+    const total     = todos.length;
+    document.getElementById('footer-count').textContent =
+      `残り ${remaining} 件 / 全 ${total} 件`;
+  }
+
+  // ---- Today date ----
+  function setTodayDate() {
+    const d = new Date();
+    const days = ['日','月','火','水','木','金','土'];
+    document.getElementById('today-date').textContent =
+      `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${days[d.getDay()]})`;
+  }
+
+  // ---- Keyboard shortcut ----
+  document.getElementById('new-text').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addTodo(); }
+  });
+
+  setTodayDate();
+  render();
+</script>
+</body>
+</html>
